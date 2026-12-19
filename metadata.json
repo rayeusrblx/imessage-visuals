@@ -1,0 +1,6 @@
+{
+  "name": "Mali Visuals",
+  "description": "Portrait dark-mode messaging studio with draggable Mali Visuals controls, custom typing indicator timing, and a virtual trackpad mouse.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
