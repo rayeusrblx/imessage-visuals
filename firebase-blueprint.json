@@ -1,0 +1,283 @@
+{
+  "entities": {
+    "Profile": {
+      "title": "Profile",
+      "description": "Public social profile for a user on the messaging platform. Not listable; discovered only by exact virtual phone number lookup.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the profile owner."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Top display user name shown in chats and profile header."
+        },
+        "username": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 24,
+          "pattern": "^[a-z0-9_.]+$",
+          "description": "Editable lowercase bottom username handle."
+        },
+        "phoneNumber": {
+          "type": "string",
+          "maxLength": 32,
+          "description": "Formatted virtual phone number (e.g. +44 7700 912345)."
+        },
+        "phoneKey": {
+          "type": "string",
+          "maxLength": 20,
+          "description": "Normalized lookup key (e.g. +447700912345) or empty if unset."
+        },
+        "phoneCountry": {
+          "type": "string",
+          "maxLength": 4,
+          "description": "ISO country code (e.g. GB, US, RU, BR)."
+        },
+        "pfpUrl": {
+          "type": "string",
+          "maxLength": 45000,
+          "description": "Compressed circular profile picture data URL or empty string."
+        },
+        "bannerUrl": {
+          "type": "string",
+          "maxLength": 90000,
+          "description": "Compressed profile banner data URL or empty string."
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 240,
+          "description": "Short profile bio/description."
+        },
+        "isDiscoverable": {
+          "type": "boolean",
+          "description": "Legacy boolean kept false so profiles cannot be bulk listed."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was last updated."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "username",
+        "phoneNumber",
+        "phoneKey",
+        "phoneCountry",
+        "pfpUrl",
+        "bannerUrl",
+        "description",
+        "isDiscoverable",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PhoneDirectoryEntry": {
+      "title": "PhoneDirectoryEntry",
+      "description": "Unique exact-match lookup mapping from normalized virtual phoneKey to user UID.",
+      "type": "object",
+      "properties": {
+        "phoneKey": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 19,
+          "pattern": "^\\+[0-9]{7,18}$",
+          "description": "Canonical phone number key (+digits)."
+        },
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the number was claimed."
+        }
+      },
+      "required": ["phoneKey", "uid", "createdAt"]
+    },
+    "FriendRequest": {
+      "title": "FriendRequest",
+      "description": "Friend connection/request between two users keyed by deterministic sorted pair ID.",
+      "type": "object",
+      "properties": {
+        "pairId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 257,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fromUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "toUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "users": {
+          "type": "array"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "accepted"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["pairId", "fromUid", "toUid", "users", "status", "createdAt", "updatedAt"]
+    },
+    "FriendNickname": {
+      "title": "FriendNickname",
+      "description": "Per-user custom display name override for a friend.",
+      "type": "object",
+      "properties": {
+        "friendUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "customName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["friendUid", "customName", "updatedAt"]
+    },
+    "Chat": {
+      "title": "Chat",
+      "description": "Direct conversation thread metadata between two accepted friends.",
+      "type": "object",
+      "properties": {
+        "chatId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 257,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "participants": {
+          "type": "array"
+        },
+        "lastMessageText": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "lastMessageType": {
+          "type": "string",
+          "enum": ["text", "voice"]
+        },
+        "lastSenderId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "chatId",
+        "participants",
+        "lastMessageText",
+        "lastMessageType",
+        "lastSenderId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Message": {
+      "title": "Message",
+      "description": "Immutable text or voice note message inside a direct chat.",
+      "type": "object",
+      "properties": {
+        "senderId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "type": "string",
+        "text": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "audioData": {
+          "type": "string",
+          "maxLength": 280000
+        },
+        "audioDuration": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["senderId", "type", "text", "audioData", "audioDuration", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/profiles/{userId}": {
+      "schema": { "$ref": "#/entities/Profile" },
+      "description": "User profiles (fetched by exact UID only; listing disabled)."
+    },
+    "/phoneDirectory/{phoneKey}": {
+      "schema": { "$ref": "#/entities/PhoneDirectoryEntry" },
+      "description": "Exact-match virtual phone number lookup table (get-only, listing disabled)."
+    },
+    "/friendRequests/{pairId}": {
+      "schema": { "$ref": "#/entities/FriendRequest" },
+      "description": "Mutual friend requests and accepted friendships between two users."
+    },
+    "/users/{userId}/nicknames/{friendUid}": {
+      "schema": { "$ref": "#/entities/FriendNickname" },
+      "description": "Private per-user custom display name overrides for friends."
+    },
+    "/chats/{chatId}": {
+      "schema": { "$ref": "#/entities/Chat" },
+      "description": "Direct conversation thread metadata between two accepted friends."
+    },
+    "/chats/{chatId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/Message" },
+      "description": "Messages (text and voice notes) belonging to a direct chat."
+    }
+  }
+}

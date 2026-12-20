@@ -1,26 +1,54 @@
-export type MessageSender = 'me' | 'them';
+import { Timestamp } from 'firebase/firestore';
 
-export interface ChatMessage {
+export type AppTab = 'home' | 'friends' | 'account';
+
+export interface UserProfile {
+  uid: string;
+  displayName: string;
+  username: string;
+  phoneNumber: string;
+  phoneKey: string;
+  phoneCountry: string;
+  pfpUrl: string;
+  bannerUrl: string;
+  description: string;
+  isDiscoverable: boolean;
+  createdAt?: Timestamp | null;
+  updatedAt?: Timestamp | null;
+}
+
+export interface FriendRequest {
+  pairId: string;
+  fromUid: string;
+  toUid: string;
+  users: string[];
+  status: 'pending' | 'accepted';
+  createdAt?: Timestamp | null;
+  updatedAt?: Timestamp | null;
+}
+
+export interface FriendNickname {
+  friendUid: string;
+  customName: string;
+  updatedAt?: Timestamp | null;
+}
+
+export interface ChatThread {
+  chatId: string;
+  participants: string[];
+  lastMessageText: string;
+  lastMessageType: 'text' | 'voice';
+  lastSenderId: string;
+  createdAt?: Timestamp | null;
+  updatedAt?: Timestamp | null;
+}
+
+export interface MessageItem {
   id: string;
-  sender: MessageSender;
+  senderId: string;
+  type: 'text' | 'voice';
   text: string;
-  timestamp: number;
-}
-
-export type MaliTab = 'Account' | 'Message' | 'Keyboard & Mouse' | 'Fullscreen';
-
-export interface ProfileSettings {
-  name: string;
-  avatarUrl: string | null;
-}
-
-export interface Point {
-  x: number;
-  y: number;
-}
-
-export interface ClickRipple {
-  id: number;
-  x: number;
-  y: number;
+  audioData: string;
+  audioDuration: number;
+  createdAt?: Timestamp | null;
 }

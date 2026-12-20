@@ -1,0 +1,375 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Shared primitive helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidPairId(id) {
+      return id is string && id.size() >= 3 && id.size() <= 257 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidPhoneKey(key) {
+      return key is string && key.size() >= 8 && key.size() <= 19 && key.matches('^\\+[0-9]{7,18}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidProfile(data, expectedUid) {
+      return data.keys().hasAll([
+        'uid',
+        'displayName',
+        'username',
+        'phoneNumber',
+        'phoneKey',
+        'phoneCountry',
+        'pfpUrl',
+        'bannerUrl',
+        'description',
+        'isDiscoverable',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'uid',
+        'displayName',
+        'username',
+        'phoneNumber',
+        'phoneKey',
+        'phoneCountry',
+        'pfpUrl',
+        'bannerUrl',
+        'description',
+        'isDiscoverable',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.uid is string && data.uid == expectedUid && isValidId(data.uid) &&
+      data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 40 &&
+      data.username is string && data.username.size() >= 3 && data.username.size() <= 24 && data.username.matches('^[a-z0-9_.]+$') &&
+      data.phoneNumber is string && data.phoneNumber.size() <= 32 &&
+      data.phoneKey is string && (data.phoneKey.size() == 0 || isValidPhoneKey(data.phoneKey)) &&
+      data.phoneCountry is string && data.phoneCountry.size() <= 4 &&
+      data.pfpUrl is string && data.pfpUrl.size() <= 45000 &&
+      (data.pfpUrl.size() == 0 || data.pfpUrl.matches('^data:image/(jpeg|jpg|png|webp);base64,.*$')) &&
+      data.bannerUrl is string && data.bannerUrl.size() <= 90000 &&
+      (data.bannerUrl.size() == 0 || data.bannerUrl.matches('^data:image/(jpeg|jpg|png|webp);base64,.*$')) &&
+      data.description is string && data.description.size() <= 240 &&
+      data.isDiscoverable is bool &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidPhoneDirectory(data, expectedKey) {
+      return data.keys().hasAll(['phoneKey', 'uid', 'createdAt']) &&
+      data.keys().hasOnly(['phoneKey', 'uid', 'createdAt']) &&
+      data.phoneKey is string && data.phoneKey == expectedKey && isValidPhoneKey(data.phoneKey) &&
+      data.uid is string && isValidId(data.uid) &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidFriendRequest(data, expectedPairId) {
+      return data.keys().hasAll([
+        'pairId',
+        'fromUid',
+        'toUid',
+        'users',
+        'status',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'pairId',
+        'fromUid',
+        'toUid',
+        'users',
+        'status',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.pairId is string && data.pairId == expectedPairId && isValidPairId(data.pairId) &&
+      data.fromUid is string && isValidId(data.fromUid) &&
+      data.toUid is string && isValidId(data.toUid) &&
+      data.fromUid != data.toUid &&
+      data.users is list && data.users.size() == 2 &&
+      data.users[0] is string && data.users[1] is string &&
+      data.users[0] != data.users[1] &&
+      data.fromUid in data.users &&
+      data.toUid in data.users &&
+      data.status is string && data.status in ['pending', 'accepted'] &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidNickname(data, expectedFriendUid) {
+      return data.keys().hasAll(['friendUid', 'customName', 'updatedAt']) &&
+      data.keys().hasOnly(['friendUid', 'customName', 'updatedAt']) &&
+      data.friendUid is string && data.friendUid == expectedFriendUid && isValidId(data.friendUid) &&
+      data.customName is string && data.customName.size() >= 1 && data.customName.size() <= 40 &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidChat(data, expectedChatId) {
+      return data.keys().hasAll([
+        'chatId',
+        'participants',
+        'lastMessageText',
+        'lastMessageType',
+        'lastSenderId',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'chatId',
+        'participants',
+        'lastMessageText',
+        'lastMessageType',
+        'lastSenderId',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.chatId is string && data.chatId == expectedChatId && isValidPairId(data.chatId) &&
+      data.participants is list && data.participants.size() == 2 &&
+      data.participants[0] is string && data.participants[1] is string &&
+      data.participants[0] != data.participants[1] &&
+      data.lastMessageText is string && data.lastMessageText.size() <= 300 &&
+      data.lastMessageType is string && data.lastMessageType in ['text', 'voice'] &&
+      data.lastSenderId is string && isValidId(data.lastSenderId) &&
+      data.lastSenderId in data.participants &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidMessage(data) {
+      return data.keys().hasAll([
+        'senderId',
+        'type',
+        'text',
+        'audioData',
+        'audioDuration',
+        'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'senderId',
+        'type',
+        'text',
+        'audioData',
+        'audioDuration',
+        'createdAt'
+      ]) &&
+      data.senderId is string && data.senderId == request.auth.uid && isValidId(data.senderId) &&
+      data.type is string && data.type in ['text', 'voice'] &&
+      data.text is string && data.text.size() <= 1000 &&
+      data.audioData is string && data.audioData.size() <= 280000 &&
+      data.audioDuration is number && data.audioDuration >= 0 && data.audioDuration <= 60 &&
+      (
+        (data.type == 'text' && data.text.size() >= 1 && data.audioData.size() == 0 && data.audioDuration == 0) ||
+        (data.type == 'voice' && data.audioData.size() > 0 && data.audioData.matches('^data:audio/[a-zA-Z0-9.+_-]+(; ?codecs=[a-zA-Z0-9._-]+)?;base64,.*$'))
+      ) &&
+      data.createdAt is timestamp;
+    }
+
+    // Profiles: readable by exact UID only; bulk listing disabled so friends can only add you by virtual number
+    match /profiles/{userId} {
+      allow get: if isSignedIn() && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isVerified() &&
+        isValidId(userId) &&
+        userId == request.auth.uid &&
+        isValidProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerified() &&
+        isValidId(userId) &&
+        userId == request.auth.uid &&
+        isValidProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'username',
+          'phoneNumber',
+          'phoneKey',
+          'phoneCountry',
+          'pfpUrl',
+          'bannerUrl',
+          'description',
+          'isDiscoverable',
+          'updatedAt'
+        ]);
+
+      allow delete: if false;
+    }
+
+    // Exact-match virtual phone number directory (no listing/enumeration allowed)
+    match /phoneDirectory/{phoneKey} {
+      allow get: if isSignedIn() && isValidPhoneKey(phoneKey);
+      allow list: if false;
+
+      allow create: if isVerified() &&
+        isValidPhoneKey(phoneKey) &&
+        isValidPhoneDirectory(incoming(), phoneKey) &&
+        incoming().uid == request.auth.uid &&
+        incoming().createdAt == request.time;
+
+      allow update: if false;
+
+      allow delete: if isVerified() &&
+        isValidPhoneKey(phoneKey) &&
+        existing().uid == request.auth.uid;
+    }
+
+    // Mutual friend requests / accepted friendships
+    match /friendRequests/{pairId} {
+      allow get: if isSignedIn() &&
+        isValidPairId(pairId) &&
+        (resource == null || request.auth.uid in existing().users);
+      allow list: if isSignedIn() && request.auth.uid in resource.data.users;
+
+      allow create: if isVerified() &&
+        isValidPairId(pairId) &&
+        isValidFriendRequest(incoming(), pairId) &&
+        incoming().fromUid == request.auth.uid &&
+        incoming().status == 'pending' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/profiles/$(incoming().toUid));
+
+      allow update: if isVerified() &&
+        isValidPairId(pairId) &&
+        isValidFriendRequest(incoming(), pairId) &&
+        existing().status == 'pending' &&
+        incoming().status == 'accepted' &&
+        request.auth.uid == existing().toUid &&
+        incoming().pairId == existing().pairId &&
+        incoming().fromUid == existing().fromUid &&
+        incoming().toUid == existing().toUid &&
+        incoming().users == existing().users &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+
+      allow delete: if isVerified() &&
+        isValidPairId(pairId) &&
+        request.auth.uid in existing().users;
+    }
+
+    // Private per-user custom friend display names
+    match /users/{userId}/nicknames/{friendUid} {
+      allow get: if isSignedIn() && isValidId(userId) && isValidId(friendUid) && request.auth.uid == userId;
+      allow list: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+
+      allow create: if isVerified() &&
+        isValidId(userId) &&
+        isValidId(friendUid) &&
+        request.auth.uid == userId &&
+        isValidNickname(incoming(), friendUid) &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerified() &&
+        isValidId(userId) &&
+        isValidId(friendUid) &&
+        request.auth.uid == userId &&
+        isValidNickname(incoming(), friendUid) &&
+        incoming().friendUid == existing().friendUid &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['customName', 'updatedAt']);
+
+      allow delete: if isVerified() &&
+        isValidId(userId) &&
+        isValidId(friendUid) &&
+        request.auth.uid == userId;
+    }
+
+    // Direct chat metadata documents
+    match /chats/{chatId} {
+      allow get: if isSignedIn() &&
+        isValidPairId(chatId) &&
+        (resource == null || request.auth.uid in existing().participants);
+      allow list: if isSignedIn() && request.auth.uid in resource.data.participants;
+
+      allow create: if isVerified() &&
+        isValidPairId(chatId) &&
+        isValidChat(incoming(), chatId) &&
+        request.auth.uid in incoming().participants &&
+        incoming().lastSenderId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/friendRequests/$(chatId)) &&
+        get(/databases/$(database)/documents/friendRequests/$(chatId)).data.status == 'accepted' &&
+        incoming().participants == get(/databases/$(database)/documents/friendRequests/$(chatId)).data.users;
+
+      allow update: if isVerified() &&
+        isValidPairId(chatId) &&
+        isValidChat(incoming(), chatId) &&
+        request.auth.uid in existing().participants &&
+        incoming().chatId == existing().chatId &&
+        incoming().participants == existing().participants &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().lastSenderId == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'lastMessageText',
+          'lastMessageType',
+          'lastSenderId',
+          'updatedAt'
+        ]);
+
+      allow delete: if false;
+
+      // Messages subcollection (text & voice notes)
+      match /messages/{messageId} {
+        allow get: if isSignedIn() &&
+          isValidPairId(chatId) &&
+          isValidId(messageId) &&
+          exists(/databases/$(database)/documents/chats/$(chatId)) &&
+          request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants;
+
+        allow list: if isSignedIn() &&
+          isValidPairId(chatId) &&
+          exists(/databases/$(database)/documents/chats/$(chatId)) &&
+          request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants;
+
+        allow create: if isVerified() &&
+          isValidPairId(chatId) &&
+          isValidId(messageId) &&
+          isValidMessage(incoming()) &&
+          incoming().createdAt == request.time &&
+          existsAfter(/databases/$(database)/documents/chats/$(chatId)) &&
+          request.auth.uid in getAfter(/databases/$(database)/documents/chats/$(chatId)).data.participants;
+
+        allow update: if false;
+
+        allow delete: if isVerified() &&
+          isValidPairId(chatId) &&
+          isValidId(messageId) &&
+          existing().senderId == request.auth.uid &&
+          exists(/databases/$(database)/documents/chats/$(chatId)) &&
+          request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants;
+      }
+    }
+  }
+}
